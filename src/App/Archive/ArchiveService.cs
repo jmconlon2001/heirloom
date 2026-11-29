@@ -228,6 +228,50 @@ public sealed class ArchiveService(AppDbContext db, AttachmentService attachment
     }
 
     /// <summary>
+    /// Changes one file's own details: its caption, when it was taken and its keywords. Keywords are one per line or
+    /// separated by commas; "Family › Conlon › William", "Family > Conlon" and "Family|Conlon" all mean the same path.
+    /// </summary>
+    public async Task<bool> UpdateFileAsync(Guid itemId, Guid attachmentId, string? caption, DateOnly? taken, string? keywords)
+    {
+        var a = await db.Attachments.SingleOrDefaultAsync(x => x.Id == attachmentId && x.ArchiveItemId == itemId && x.RemovedAt == null);
+        if (a is null) return false;
+        a.Caption = Clip(caption, 1000);
+        a.TakenAt = taken is { } d ? DateTime.SpecifyKind(d.ToDateTime(a.TakenAt is { } t ? TimeOnly.FromDateTime(t) : TimeOnly.MinValue), DateTimeKind.Utc) : null;
+        a.Keywords = ParseKeywords(keywords);
+        audit.Add("archive.file-edit", $"Changed the details of {a.OriginalFileName}", "archive-item", itemId);
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    public static List<string> ParseKeywords(string? text) =>
+        [.. (text ?? "").Split(['\n', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(k => string.Join("|", k.Split(['|', '›', '>'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))
+            .Where(k => k.Length is > 0 and <= 200).Distinct(StringComparer.OrdinalIgnoreCase).Take(100)];
+
+    /// <summary>Comments on each of an item's files, oldest first.</summary>
+    public async Task<Dictionary<Guid, List<AttachmentComment>>> FileCommentsAsync(Guid itemId) =>
+        (await db.AttachmentComments.AsNoTracking().Include(c => c.User)
+            .Where(c => c.DeletedAt == null && db.Attachments.Any(a => a.Id == c.AttachmentId && a.ArchiveItemId == itemId && a.RemovedAt == null))
+            .OrderBy(c => c.CreatedAt).ToListAsync())
+        .GroupBy(c => c.AttachmentId).ToDictionary(g => g.Key, g => g.ToList());
+
+    /// <summary>Anyone signed in may comment on an archive file (everyone can see the archive).</summary>
+    public async Task<bool> AddFileCommentAsync(Guid itemId, Guid attachmentId, Guid userId, string? body)
+    {
+        var text = body?.Trim().Replace("\r\n", "\n");
+        if (string.IsNullOrEmpty(text)) return false;
+        if (!await db.Attachments.AnyAsync(a => a.Id == attachmentId && a.ArchiveItemId == itemId && a.RemovedAt == null)) return false;
+        db.AttachmentComments.Add(new AttachmentComment { Id = Guid.NewGuid(), AttachmentId = attachmentId, UserId = userId, Body = Clip(text, 2000)!, CreatedAt = Now });
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    /// <summary>The writer or an admin may remove a comment.</summary>
+    public async Task DeleteFileCommentAsync(Guid commentId, Guid userId, bool isAdmin) =>
+        await db.AttachmentComments.Where(c => c.Id == commentId && c.DeletedAt == null && (isAdmin || c.UserId == userId))
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.DeletedAt, Now));
+
+    /// <summary>
     /// Removes an item and its files for good (the people who can do this are asked to confirm). Earlier backups still hold
     /// them, so a restore can bring an item back.
     /// </summary>

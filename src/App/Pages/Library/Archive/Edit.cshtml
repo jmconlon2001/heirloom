@@ -67,11 +67,32 @@
     {
         <section aria-labelledby="pages-heading">
             <h2 id="pages-heading">Pages and files</h2>
-            <ul class="plain-list">
+            <p class="muted">Each photo or page keeps its own caption, date and keywords. Keywords go one per line; use › or | for a path, like <em>Family › Conlon › William</em>.</p>
+            <ul class="plain-list archive-file-edit">
                 @foreach (var f in item.Files)
                 {
-                    <li>
-                        @f.OriginalFileName
+                    <li id="file-@f.Id">
+                        @if (f.Kind == FamilyMemories.Data.AttachmentKind.Photo && f.State == FamilyMemories.Data.ProcessingState.Ready)
+                        {
+                            <img src="/media/@f.Id/thumb" alt="" width="120" loading="lazy">
+                        }
+                        <strong>@f.OriginalFileName</strong>
+                        <form method="post" asp-page-handler="SaveFile" class="stack">
+                            <input type="hidden" name="attachmentId" value="@f.Id">
+                            <div class="field">
+                                <label for="caption-@f.Id">Caption</label>
+                                <input id="caption-@f.Id" name="caption" value="@f.Caption" maxlength="1000">
+                            </div>
+                            <div class="field">
+                                <label for="taken-@f.Id">Date taken <span class="muted">(optional)</span></label>
+                                <input id="taken-@f.Id" name="taken" type="date" value="@(f.TakenAt?.ToString("yyyy-MM-dd"))">
+                            </div>
+                            <div class="field">
+                                <label for="keywords-@f.Id">Keywords</label>
+                                <textarea id="keywords-@f.Id" name="keywords" rows="3">@string.Join("\n", f.Keywords.Select(k => k.Replace("|", " › ")))</textarea>
+                            </div>
+                            <button type="submit" class="button button-secondary">Save<span class="visually-hidden"> @f.OriginalFileName</span></button>
+                        </form>
                         <form method="post" asp-page-handler="RemoveFile" class="inline-form">
                             <input type="hidden" name="attachmentId" value="@f.Id">
                             <button type="submit" class="button button-quiet">Remove<span class="visually-hidden"> @f.OriginalFileName</span></button>

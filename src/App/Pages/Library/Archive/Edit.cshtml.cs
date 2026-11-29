@@ -77,6 +77,13 @@ public sealed class EditModel(ArchiveService archive, TimeProvider clock) : Page
         }
     }
 
+    public async Task<IActionResult> OnPostSaveFileAsync(Guid id, Guid attachmentId, string? caption, DateOnly? taken, string? keywords)
+    {
+        if (!await LoadAsync(id)) return NotFound();
+        TempData["Flash"] = await archive.UpdateFileAsync(id, attachmentId, caption, taken, keywords) ? "Saved." : "That file isn't here any more.";
+        return LocalRedirect($"/library/archive/edit/{id}#file-{attachmentId}");
+    }
+
     public async Task<IActionResult> OnPostRemoveFileAsync(Guid id, Guid attachmentId)
     {
         if (!await LoadAsync(id)) return NotFound();

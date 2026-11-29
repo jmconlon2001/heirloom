@@ -145,6 +145,18 @@ public sealed class MemoryComment
     public DateTime? DeletedAt { get; set; }
 }
 
+/// <summary>A family member's comment on one photo or page in the archive ("That's Aunt Ann on the left").</summary>
+public sealed class AttachmentComment
+{
+    public Guid Id { get; set; }
+    public Guid AttachmentId { get; set; }
+    public Guid UserId { get; set; }
+    public AppUser? User { get; set; }
+    public string Body { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
+    public DateTime? DeletedAt { get; set; }
+}
+
 /// <summary>First time each person read a story ("3 family members read your story", Phase 4).</summary>
 public sealed class MemoryRead
 {

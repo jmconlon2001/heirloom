@@ -228,6 +228,22 @@ public sealed class MediaProcessor(AppDbContext db, MediaStorage storage, AppOpt
             }
         }
         if (done > 0) log.LogInformation("Made playable copies of {Count} older videos", done);
+
+        // Archive photos added before the scanner's own date (EXIF IFD0 DateTime) was read: date them now.
+        var undated = await db.Attachments.Where(a => a.Kind == AttachmentKind.Photo && a.State == ProcessingState.Ready
+                                                   && a.ArchiveItemId != null && a.TakenAt == null && a.RemovedAt == null)
+            .OrderBy(a => a.CreatedAt).Take(500).ToListAsync(ct);
+        var dated = 0;
+        foreach (var a in undated)
+        {
+            var original = storage.PathFor(a, MediaVariant.Original);
+            if (!File.Exists(original) || PhotoMetadata.Read(original).TakenAt is not { } taken) continue;
+            a.TakenAt = taken;
+            var item = await db.ArchiveItems.SingleOrDefaultAsync(i => i.Id == a.ArchiveItemId, ct);
+            if (item is { WhenYear: null, WhenDecade: null }) (item.WhenYear, item.WhenMonth, item.WhenDay) = (taken.Year, taken.Month, taken.Day);
+            dated++;
+        }
+        if (dated > 0) { await db.SaveChangesAsync(ct); log.LogInformation("Dated {Count} archive photos from their own metadata", dated); }
     }
 
     internal sealed record Probe(double? Duration, bool HasVideo, bool HasAudio,

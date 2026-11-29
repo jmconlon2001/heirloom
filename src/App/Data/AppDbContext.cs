@@ -35,6 +35,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<LinkShare> LinkShares => Set<LinkShare>();
     public DbSet<MemoryReaction> Reactions => Set<MemoryReaction>();
     public DbSet<MemoryComment> Comments => Set<MemoryComment>();
+    public DbSet<AttachmentComment> AttachmentComments => Set<AttachmentComment>();
     public DbSet<MemoryRead> Reads => Set<MemoryRead>();
     public DbSet<EmailLog> EmailLog => Set<EmailLog>();
     public DbSet<ReminderSettings> ReminderSettings => Set<ReminderSettings>();
@@ -281,6 +282,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => new { x.MemoryId, x.CreatedAt });
             e.Property(x => x.Body).HasMaxLength(2000);
             e.HasOne<Memory>().WithMany().HasForeignKey(x => x.MemoryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<AttachmentComment>(e =>
+        {
+            e.HasIndex(x => new { x.AttachmentId, x.CreatedAt });
+            e.Property(x => x.Body).HasMaxLength(2000);
+            e.HasOne<Attachment>().WithMany().HasForeignKey(x => x.AttachmentId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<MemoryRead>(e =>

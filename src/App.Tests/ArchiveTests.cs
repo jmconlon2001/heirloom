@@ -56,6 +56,25 @@ public sealed class PhotoMetadataTests
     }
 
     [Fact]
+    public void A_scanner_or_photo_cd_date_in_ifd0_is_read()
+    {
+        using var image = new MagickImage(MagickColors.SaddleBrown, 64, 48) { Format = MagickFormat.Jpeg };
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.DateTime, "1994:05:21 09:15:00");
+        exif.SetValue(ExifTag.ImageDescription, "Picnic at the lake");
+        image.SetProfile(exif);
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(path, image.ToByteArray());
+            var info = PhotoMetadata.Read(path);
+            Assert.Equal(new DateTime(1994, 5, 21, 9, 15, 0), info.TakenAt);
+            Assert.Equal("Picnic at the lake", info.Caption);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void A_cameras_own_label_is_not_a_caption()
     {
         var path = Path.GetTempFileName();
@@ -93,6 +112,46 @@ public sealed class ArchiveTests(PostgresFixture postgres) : IAsyncLifetime
         foreach (var (n, v) in fields) form.Add(new StringContent(v), n);
         foreach (var (n, b) in files) form.Add(new ByteArrayContent(b), "Files", n);
         return await who.Http.PostAsync(url.Contains('?') ? url.Replace("?", "?handler=Save&") : url + "?handler=Save", form);
+    }
+
+    [Fact]
+    public async Task Each_photo_has_its_own_details_and_family_notes()
+    {
+        var admin = await Browser.SignedInAsync(app, AppFactory.AdminEmail);
+        await SaveAsync(admin, "/library/archive/edit", [("Title", "PCD1155")],
+            ("one.jpg", await File.ReadAllBytesAsync(AppFactory.Fixture("photo.jpg"))), ("two.jpg", await File.ReadAllBytesAsync(AppFactory.Fixture("photo.jpg"))));
+        var item = await app.WithDbAsync(db => db.ArchiveItems.Include(i => i.Files).SingleAsync(i => i.Title == "PCD1155"));
+        var (one, two) = (item.Files.Single(f => f.OriginalFileName == "one.jpg"), item.Files.Single(f => f.OriginalFileName == "two.jpg"));
+
+        // An editor changes one photo's caption, date and keywords; the other is untouched.
+        var edit = await admin.Http.GetStringAsync($"/library/archive/edit/{item.Id}");
+        await admin.Http.PostFormAsync($"/library/archive/edit/{item.Id}?handler=SaveFile", edit,
+            ("attachmentId", one.Id.ToString()), ("caption", "Picnic at the lake"), ("taken", "1994-05-21"), ("keywords", "Family › Conlon › William\nPlaces > Ohio, Picnic"));
+        var saved = await app.WithDbAsync(db => db.Attachments.SingleAsync(a => a.Id == one.Id));
+        Assert.Equal("Picnic at the lake", saved.Caption);
+        Assert.Equal(new DateTime(1994, 5, 21), saved.TakenAt!.Value.Date);
+        Assert.Equal(["Family|Conlon|William", "Picnic", "Places|Ohio"], saved.Keywords.Order());
+        Assert.Empty(await app.WithDbAsync(db => db.Attachments.Where(a => a.Id == two.Id).Select(a => a.Keywords).SingleAsync()));
+
+        // Keywords and the date show under that photo only.
+        var page = WebUtility.HtmlDecode(await admin.Http.GetStringAsync($"/library/archive/item/{item.Id}"));
+        Assert.Contains("Taken May 21, 1994", page);
+        Assert.Contains($"Keywords for Picnic at the lake", page);
+        Assert.DoesNotContain("Keywords for two.jpg", page);
+
+        // Any family member can add a note to one photo, and remove their own.
+        await app.CreateUserAsync("Judith Smith", "archive-judith@example.test", [Roles.Family]);
+        var judith = await Browser.SignedInAsync(app, "archive-judith@example.test");
+        var view = await judith.Http.GetStringAsync($"/library/archive/item/{item.Id}");
+        await judith.Http.PostFormAsync($"/library/archive/item/{item.Id}?handler=FileComment", view, ("attachmentId", two.Id.ToString()), ("body", "That's Aunt Ann on the left"));
+        var note = await app.WithDbAsync(db => db.AttachmentComments.SingleAsync());
+        Assert.Equal(two.Id, note.AttachmentId);
+        Assert.Contains("That's Aunt Ann on the left", WebUtility.HtmlDecode(await admin.Http.GetStringAsync($"/library/archive/item/{item.Id}")));
+        // Judith can't edit the item, so she can't change a photo's details.
+        Assert.NotEqual(HttpStatusCode.Redirect, (await judith.Http.PostFormAsync($"/library/archive/edit/{item.Id}?handler=SaveFile", view, ("attachmentId", two.Id.ToString()), ("caption", "x"))).StatusCode);
+        view = await judith.Http.GetStringAsync($"/library/archive/item/{item.Id}");
+        await judith.Http.PostFormAsync($"/library/archive/item/{item.Id}?handler=DeleteFileComment", view, ("attachmentId", two.Id.ToString()), ("commentId", note.Id.ToString()));
+        Assert.NotNull(await app.WithDbAsync(db => db.AttachmentComments.Where(c => c.Id == note.Id).Select(c => c.DeletedAt).SingleAsync()));
     }
 
     [Fact]

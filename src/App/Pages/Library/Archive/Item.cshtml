@@ -5,7 +5,7 @@
     var i = Model.Item;
     ViewData["Title"] = i.Title;
     var when = i.When.Format();
-    var keywords = i.Files.SelectMany(f => f.Keywords).Distinct().OrderBy(k => k).ToList();
+    if (i.Files.Any(f => f.State == ProcessingState.Pending)) ViewData["RefreshSeconds"] = 4;   // until every file is ready
 }
 <partial name="/Pages/Library/_LibraryNav.cshtml" />
 <partial name="_Flash" />
@@ -25,7 +25,7 @@
         <div class="archive-files">
             @foreach (var f in i.Files)
             {
-                <figure class="archive-file">
+                <figure class="archive-file" id="file-@f.Id">
                     @if (f.Kind == AttachmentKind.Photo && f.State == ProcessingState.Ready)
                     {
                         <a href="/media/@f.Id/original"><img src="/media/@f.Id/web" alt="@(f.Caption ?? i.Title)" loading="lazy"></a>
@@ -35,7 +35,46 @@
                         <partial name="_AttachmentPreview" model="f" />
                     }
                     <figcaption>
-                        @if (f.Caption is not null && f.Caption != i.Description) { <span>@f.Caption</span> }
+                        @if (f.Caption is not null && (f.Caption != i.Description || i.Files.Count > 1)) { <span>@f.Caption</span> }
+                        @if (f.TakenAt is { } taken) { <span class="muted">Taken @taken.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"))</span> }
+                        @if (f.Keywords.Count > 0)
+                        {
+                            <ul class="keyword-chips" aria-label="Keywords for @(f.Caption ?? f.OriginalFileName)">
+                                @foreach (var k in f.Keywords.Order()) { <li><a href="/library/archive?k=@Uri.EscapeDataString(k)">@k.Replace("|", " › ")</a></li> }
+                            </ul>
+                        }
+                        @{ var notes = Model.FileComments.GetValueOrDefault(f.Id) ?? []; }
+                        <details class="file-notes"@(notes.Count > 0 ? " open" : "")>
+                            <summary>Notes@(notes.Count > 0 ? $" ({notes.Count})" : "")<span class="visually-hidden"> on @(f.Caption ?? f.OriginalFileName)</span></summary>
+                            @if (notes.Count > 0)
+                            {
+                                <ul class="comments">
+                                    @foreach (var c in notes)
+                                    {
+                                        <li>
+                                            <p class="comment-meta"><strong>@c.User!.DisplayName</strong> <span class="muted small">@TimeZoneInfo.ConvertTimeFromUtc(c.CreatedAt, AppOptions.TimeZone).ToString("MMM d, yyyy")</span></p>
+                                            <p class="comment-body">@c.Body</p>
+                                            @if (c.UserId == Model.Me || User.IsAdmin())
+                                            {
+                                                <form method="post" asp-page-handler="DeleteFileComment">
+                                                    <input type="hidden" name="attachmentId" value="@f.Id">
+                                                    <input type="hidden" name="commentId" value="@c.Id">
+                                                    <button type="submit" class="button button-quiet">Remove this note</button>
+                                                </form>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            <form method="post" asp-page-handler="FileComment" class="stack">
+                                <input type="hidden" name="attachmentId" value="@f.Id">
+                                <div class="field">
+                                    <label for="note-@f.Id">Add a note: who's in it, where it was, what you remember</label>
+                                    <textarea id="note-@f.Id" name="body" rows="2" maxlength="2000" spellcheck="true"></textarea>
+                                </div>
+                                <button type="submit" class="button button-secondary">Add my note</button>
+                            </form>
+                        </details>
                         <a href="/media/@f.Id/original" class="muted">Download the original@(f.Kind == AttachmentKind.Document ? " PDF" : "")</a>
                     </figcaption>
                 </figure>
@@ -55,13 +94,6 @@
         @if (i.Provenance is not null) { <dt>Where the original is</dt><dd>@i.Provenance</dd> }
         @if (i.CreatedBy is { } by) { <dt>Added by</dt><dd>@by.DisplayName, @TimeZoneInfo.ConvertTimeFromUtc(i.CreatedAt, AppOptions.TimeZone).ToString("MMMM d, yyyy")</dd> }
     </dl>
-    @if (keywords.Count > 0)
-    {
-        <ul class="keyword-chips" aria-label="Keywords">
-            @foreach (var k in keywords) { <li><a href="/library/archive?k=@Uri.EscapeDataString(k)">@k.Replace("|", " › ")</a></li> }
-        </ul>
-    }
-
     <section aria-labelledby="stories-heading">
         <h2 id="stories-heading">Stories it goes with</h2>
         @if (Model.Stories.Count == 0) { <p class="muted">None yet.</p> }

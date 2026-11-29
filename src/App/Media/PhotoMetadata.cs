@@ -52,7 +52,8 @@ public static partial class PhotoMetadata
         if (image.GetExifProfile() is { } exif)
         {
             caption ??= Clean(exif.GetValue(ExifTag.ImageDescription)?.Value);
-            var when = exif.GetValue(ExifTag.DateTimeOriginal)?.Value ?? exif.GetValue(ExifTag.DateTimeDigitized)?.Value;
+            var when = exif.GetValue(ExifTag.DateTimeOriginal)?.Value ?? exif.GetValue(ExifTag.DateTimeDigitized)?.Value
+                       ?? exif.GetValue(ExifTag.DateTime)?.Value;   // IFD0: what scanners and Photo CDs write
             if (DateTime.TryParseExact(when?.Trim('\0', ' '), "yyyy:MM:dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) && t.Year > 1800)
                 taken = DateTime.SpecifyKind(t, DateTimeKind.Utc);   // the camera's wall-clock time; cameras don't record a zone
         }

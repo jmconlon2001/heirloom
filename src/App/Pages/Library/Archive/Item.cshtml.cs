@@ -1,4 +1,5 @@
 using FamilyMemories.Archive;
+using FamilyMemories.Auth;
 using FamilyMemories.Data;
 using FamilyMemories.Stories;
 using Microsoft.AspNetCore.Mvc;
@@ -13,6 +14,8 @@ public sealed class ItemModel(ArchiveService archive, LibraryService library) : 
     public bool CanEdit { get; private set; }
     public List<Memory> Stories { get; private set; } = [];
     public List<(Guid Id, string Label)> StoryChoices { get; private set; } = [];
+    public Dictionary<Guid, List<AttachmentComment>> FileComments { get; private set; } = [];
+    public Guid Me { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(Guid id)
     {
@@ -20,6 +23,8 @@ public sealed class ItemModel(ArchiveService archive, LibraryService library) : 
         if (item is null) return NotFound();
         Item = item;
         CanEdit = ArchiveService.CanEdit(User, item);
+        Me = User.UserId();
+        FileComments = await archive.FileCommentsAsync(id);
         // Linked stories, but only the ones this person may read.
         var visible = library.Visible(User).Select(m => m.Id);
         var linked = await archive.StoriesForItemAsync(id);
@@ -39,6 +44,18 @@ public sealed class ItemModel(ArchiveService archive, LibraryService library) : 
         if (!await library.Visible(User).AnyAsync(m => m.Id == memoryId)) return NotFound();
         TempData["Flash"] = await archive.LinkStoryAsync(id, memoryId) ?? "Linked. The story now lists this under \"Related documents\".";
         return LocalRedirect($"/library/archive/item/{id}#stories-heading");
+    }
+
+    public async Task<IActionResult> OnPostFileCommentAsync(Guid id, Guid attachmentId, string? body)
+    {
+        if (!await archive.AddFileCommentAsync(id, attachmentId, User.UserId(), body)) TempData["Flash"] = "Please write something first.";
+        return LocalRedirect($"/library/archive/item/{id}#file-{attachmentId}");
+    }
+
+    public async Task<IActionResult> OnPostDeleteFileCommentAsync(Guid id, Guid attachmentId, Guid commentId)
+    {
+        await archive.DeleteFileCommentAsync(commentId, User.UserId(), User.IsAdmin());
+        return LocalRedirect($"/library/archive/item/{id}#file-{attachmentId}");
     }
 
     public async Task<IActionResult> OnPostUnlinkAsync(Guid id, Guid memoryId)

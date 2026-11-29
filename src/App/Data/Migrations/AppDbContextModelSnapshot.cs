@@ -326,6 +326,38 @@ namespace FamilyMemories.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FamilyMemories.Data.AttachmentComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AttachmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("AttachmentId", "CreatedAt");
+
+                    b.ToTable("AttachmentComments");
+                });
+
             modelBuilder.Entity("FamilyMemories.Data.AttachmentPerson", b =>
                 {
                     b.Property<Guid>("AttachmentId")
@@ -1711,6 +1743,23 @@ namespace FamilyMemories.Data.Migrations
                     b.Navigation("ArchiveItem");
 
                     b.Navigation("Memory");
+                });
+
+            modelBuilder.Entity("FamilyMemories.Data.AttachmentComment", b =>
+                {
+                    b.HasOne("FamilyMemories.Data.Attachment", null)
+                        .WithMany()
+                        .HasForeignKey("AttachmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FamilyMemories.Data.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FamilyMemories.Data.AttachmentPerson", b =>

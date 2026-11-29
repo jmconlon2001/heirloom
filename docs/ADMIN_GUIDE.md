@@ -71,6 +71,8 @@ Family Library → **Archive** is for things that aren't stories: letters, certi
 
 - **Add to the archive:** choose the scans (every page of a letter at once) and give it a title. If you can, add when it's from, what it says (a transcription) and **where the original is now**. The originals are kept exactly as uploaded, and they're in every backup and in the archive export.
 - **A box of photos or a photo CD:** tick **Each file is its own item**. Each photo is named from its own caption, dated from when it was taken, and filed under its keywords. Keywords from Lightroom, Apple Photos or digiKam keep their hierarchy (Family › Conlon › William), and **Browse by keyword** walks it. The Photos page has the same keyword browser for photos in stories.
+- **Each photo or page has its own details:** under each one, its caption, the date it was taken (from the camera, scanner or Photo CD) and its keywords. To change them, press **Edit, add pages or remove**; each file has its own Caption, Date taken and Keywords boxes.
+- **Notes on a photo:** anyone in the family can open **Notes** under a photo and add who's in it or what they remember. The writer and admins can remove a note.
 - **Link it to a story** from the item's page. The story then lists it under **Related documents**.
 - The family website export has an **Archive** page, and the complete archive export includes everything with its folders.
 

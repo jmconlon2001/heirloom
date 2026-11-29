@@ -1,5 +1,14 @@
 # Progress
 
+## v1.1.0 (2026-11-29)
+
+From the first real Photo CD upload:
+- **Dates from scanners and Photo CDs:** the EXIF IFD0 date is now read when there's no camera "date taken". Photos already in the archive are dated by the hourly background job.
+- **Keywords and dates belong to each photo:** shown under that photo, not merged at the bottom of the item.
+- **The item page refreshes itself** until every photo has finished processing (it used to stay on "Getting it ready…").
+- **Edit each photo's caption, date and keywords** on the item's edit page.
+- **Notes on each photo:** any family member can add one; the writer and admins can remove it.
+
 ## v1.0.0 (2026-11-28)
 
 - **Family admins need an authenticator app:** a QR code to scan once, a 6-digit code on each new device, eight recovery codes, and a reset by another admin for a lost phone. Storytellers and family are unchanged.
