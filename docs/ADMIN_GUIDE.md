@@ -5,11 +5,12 @@ You're the family admin: the helpful person who sets things up, invites everyone
 ## The first week
 
 1. **Backups:** Family admin → **Backups** → **Back up now**. Save the backup password (`RESTIC_PASSWORD`) in a password manager *and* somewhere a trusted relative can find it. Without it, backups can never be opened.
-2. **Email:** Family admin → **Email** → **Send test email**. Check the spam folder if it doesn't arrive.
-3. **Your "Need help?" number:** Family admin → **Site name, help phone number and display**. Type the name storytellers know and the number to ring; it appears on every page, in every email and on login cards. (`HELP_NAME` and `HELP_PHONE` in `.env` work too; the page wins.) The same page sets the site's name and the text size and contrast a new iPad starts with, so a family of mostly A++ readers can start everyone at A++.
-4. **Invite the storytellers:** People → **Invite someone**. Choose **Core 26** (a gentle start) or **Full 52**, and **one new question each week**.
-5. **For anyone who struggles with email:** open their page and **Print a login card**. Pointing the iPad's camera at the QR code signs them in, and the iPad then remembers them. A card works once and expires after 30 days, so treat it like a house key.
-6. **Invite the readers** (children, grandchildren, cousins) with just the **Family** role.
+2. **Your authenticator app:** the first time you sign in as an admin, you'll be asked to scan a QR code with an authenticator app on your phone and type the 6-digit code. Print or save the eight recovery codes it shows. Any other admins will do the same at their next visit.
+3. **Email:** Family admin → **Email** → **Send test email**. Check the spam folder if it doesn't arrive.
+4. **Your "Need help?" number:** Family admin → **Site name, help phone number and display**. Type the name storytellers know and the number to ring; it appears on every page, in every email and on login cards. (`HELP_NAME` and `HELP_PHONE` in `.env` work too; the page wins.) The same page sets the site's name and the text size and contrast a new iPad starts with, so a family of mostly A++ readers can start everyone at A++.
+5. **Invite the storytellers:** People → **Invite someone**. Choose **Core 26** (a gentle start) or **Full 52**, and **one new question each week**.
+6. **For anyone who struggles with email:** open their page and **Print a login card**. Pointing the iPad's camera at the QR code signs them in, and the iPad then remembers them. A card works once and expires after 30 days, so treat it like a house key.
+7. **Invite the readers** (children, grandchildren, cousins) with just the **Family** role.
 
 ## Simple or Detailed view
 

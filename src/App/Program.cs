@@ -87,10 +87,13 @@ builder.Services.Configure<SecurityStampValidatorOptions>(o =>
     // Keep the device claim when Identity periodically refreshes the principal.
     o.OnRefreshingPrincipal = ctx =>
     {
-        var device = ctx.CurrentPrincipal?.FindFirst(DeviceService.DeviceClaim);
-        if (device is not null && ctx.NewPrincipal?.Identity is System.Security.Claims.ClaimsIdentity id
-            && !id.HasClaim(c => c.Type == DeviceService.DeviceClaim))
-            id.AddClaim(device);
+        // Keep the device claim, and an admin's authenticator check, when Identity periodically refreshes the principal.
+        foreach (var type in new[] { DeviceService.DeviceClaim, AdminMfaService.MfaClaim })
+        {
+            var claim = ctx.CurrentPrincipal?.FindFirst(type);
+            if (claim is not null && ctx.NewPrincipal?.Identity is System.Security.Claims.ClaimsIdentity id && !id.HasClaim(c => c.Type == type))
+                id.AddClaim(new System.Security.Claims.Claim(claim.Type, claim.Value));
+        }
         return Task.CompletedTask;
     };
 });
@@ -130,6 +133,7 @@ builder.Services.AddScoped<FamilyMemories.Family.ConversationService>();
 builder.Services.AddScoped<FamilyMemories.Family.GedcomImporter>();
 builder.Services.AddScoped<FamilyMemories.Imports.PeopleCsvImporter>();
 builder.Services.AddScoped<FamilyMemories.Archive.ArchiveService>();
+builder.Services.AddScoped<AdminMfaService>();
 builder.Services.AddScoped<FamilyMemories.Stories.OnThisDayService>();
 builder.Services.AddScoped<FamilyMemories.Imports.StoriesCsvImporter>();
 builder.Services.AddSingleton<MaintenanceMode>();
@@ -271,6 +275,7 @@ app.UseMaintenancePage();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseAdminMfa();
 app.UseViewAs();
 app.UseAuthorization();
 

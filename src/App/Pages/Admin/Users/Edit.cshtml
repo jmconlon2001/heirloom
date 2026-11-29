@@ -133,6 +133,21 @@
     }
 </section>
 
+@if (Model.IsAdminPerson)
+{
+    <section aria-labelledby="mfa-heading">
+        <h2 id="mfa-heading">Authenticator app</h2>
+        <p>@(Model.AuthenticatorSetUp ? $"{u.DisplayName} signs in with an authenticator app as well as the email link." : $"{u.DisplayName} hasn't set up an authenticator app yet; they'll be asked to the next time they use the site.")</p>
+        @if (Model.AuthenticatorSetUp && u.Id != User.UserId())
+        {
+            <form method="post" asp-page-handler="ResetAuthenticator" asp-route-id="@u.Id">
+                <p class="muted">Lost their phone and their recovery codes? Reset it: they're signed out everywhere and set the app up again at their next sign-in.</p>
+                <button type="submit" class="button button-secondary">Reset @u.DisplayName's authenticator</button>
+            </form>
+        }
+    </section>
+}
+
 <section aria-labelledby="devices-heading">
     <h2 id="devices-heading">Devices signed in</h2>
     @if (Model.Devices.Count == 0)

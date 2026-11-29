@@ -516,3 +516,14 @@ What the real file showed, now fixed and covered by tests with made-up data:
 
 Timings for the 1,434-person tree on a laptop: about 11 s for the first import, 5 s for a main-tree re-import. The people, tree, on-this-day and person pages each answer in under 60 ms.
 
+### D-083 · Family admins sign in with an authenticator app
+
+**Decision:** Admins can read every story and change everything, so a stolen email account mustn't be enough to become one. After the email link, an admin needs a TOTP code from an authenticator app. It uses ASP.NET Identity's own authenticator key, `VerifyTwoFactorTokenAsync` and its recovery codes, so no new tables.
+
+- **Setup:** happens once, at the first request after sign-in. A QR code (`otpauth://`, issuer = the site's name) and the key for typing in, then a 6-digit code, then eight one-time recovery codes shown once.
+- **Each device:** a verified device carries an `fm:mfa` claim, kept through Identity's principal refreshes along with the device claim. It lasts the device's 180 days, so a grandparent-facing admin isn't asked every visit.
+- **The gate:** a middleware after authentication. An admin without the claim can reach only `/account/mfa`, sign-out and static files. Pages redirect to the code step; `/api`, `/media` and posts get 403. The Hangfire dashboard is covered too.
+- **Wrong codes:** five within 15 minutes mean a wait. App lockout isn't used, because it means "paused account" here. Every setup, success and failure is in the activity log.
+- **Lost phone:** another admin resets it from the person's page. That clears the key and recovery codes and revokes every device; nobody can reset their own. `REQUIRE_ADMIN_MFA=false` is the documented last resort, and `DEMO_MODE` doesn't ask.
+- **Unchanged:** storytellers and family keep signing in with only the email link or login card. They're the people least able to manage a second factor, and they can't see anything not shared with them.
+

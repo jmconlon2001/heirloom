@@ -1,5 +1,11 @@
 # Progress
 
+## v1.0.0 (2026-11-28)
+
+- **Family admins need an authenticator app:** a QR code to scan once, a 6-digit code on each new device, eight recovery codes, and a reset by another admin for a lost phone. Storytellers and family are unchanged.
+- Version 1: everything above, released and rehearsed.
+
+
 ## On this day, and the Reunion import proven on a real tree (2026-11-26, unreleased)
 
 - **Reunion import validated on a real 1,434-person file:** it now reads Reunion's line endings, 18th-century dates, Reunion's own events, FamilySearch IDs, untitled sources and very long notes, and the import no longer fails on trees over about 1,000 people. A re-import and an export round trip lose nothing. Uploading a Reunion family file instead of a GEDCOM now explains how to export one.

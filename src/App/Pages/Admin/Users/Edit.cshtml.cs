@@ -9,8 +9,11 @@ using Microsoft.EntityFrameworkCore;
 namespace FamilyMemories.Pages.Admin.Users;
 
 public sealed class EditModel(AppDbContext db, UserManager<AppUser> users, UserAdminService admin, AuditLog audit,
-    FamilyMemories.Configuration.AppOptions options, TimeProvider clock) : PageModel
+    FamilyMemories.Configuration.AppOptions options, TimeProvider clock, AdminMfaService mfa) : PageModel
 {
+    /// <summary>For an admin: whether their authenticator app is set up (D-083).</summary>
+    public bool IsAdminPerson { get; private set; }
+    public bool AuthenticatorSetUp { get; private set; }
     public AppUser Person { get; private set; } = null!;
     [BindProperty] public UserForm Form { get; set; } = new();
     public string? Error { get; private set; }
@@ -39,6 +42,8 @@ public sealed class EditModel(AppDbContext db, UserManager<AppUser> users, UserA
         OneOffs = await db.Prompts.AsNoTracking().Include(p => p.AskedByUser)
             .Where(p => p.ForUserId == id).OrderBy(p => p.CreatedAt).ToListAsync();
 
+        IsAdminPerson = await users.IsInRoleAsync(person, Roles.Admin);
+        AuthenticatorSetUp = await users.GetTwoFactorEnabledAsync(person);
         Reminder = await db.ReminderSettings.AsNoTracking().SingleOrDefaultAsync(r => r.UserId == id);
         ReminderSummary = await FamilyMemories.Reminders.ReminderText.DescribeAsync(db, options, Reminder, person, clock.GetUtcNow().UtcDateTime);
 
@@ -99,6 +104,16 @@ public sealed class EditModel(AppDbContext db, UserManager<AppUser> users, UserA
     {
         await admin.RevokeDeviceAsync(id, deviceId);
         return Done(id, "That device has been signed out.");
+    }
+
+    /// <summary>Lost phone: clear another admin's authenticator; they set it up again at their next sign-in.</summary>
+    public async Task<IActionResult> OnPostResetAuthenticatorAsync(Guid id)
+    {
+        if (id == User.UserId()) return Done(id, "You can't reset your own authenticator here. Ask another family admin.");
+        var person = await users.FindByIdAsync(id.ToString());
+        if (person is null) return NotFound();
+        await mfa.ResetAsync(person, User.UserId(), User.DisplayName());
+        return Done(id, $"{person.DisplayName}'s authenticator was reset and they were signed out everywhere. They'll set it up again the next time they sign in.");
     }
 
     public async Task<IActionResult> OnPostPauseAsync(Guid id, bool paused)

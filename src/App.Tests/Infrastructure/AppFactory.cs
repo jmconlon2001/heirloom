@@ -47,6 +47,8 @@ public class AppFactory(PostgresFixture postgres) : WebApplicationFactory<Progra
             ["AUTH_RATE_LIMIT"] = "1000",
             ["PRE_MIGRATION_BACKUP"] = "false",
             ["JOBS_ENABLED"] = "false",
+            // Admin sign-in needs an authenticator code in production (D-083); AdminMfaTests switch it back on.
+            ["REQUIRE_ADMIN_MFA"] = "false",
         };
         foreach (var (k, v) in Settings) settings[k] = v;
         foreach (var (k, v) in settings) builder.UseSetting(k, v);

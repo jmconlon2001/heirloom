@@ -87,8 +87,15 @@ public sealed class KestrelAppFactory : AppFactory
     /// Binds 127.0.0.1 only. Binding "localhost" on port 0 gives IPv4 and IPv6 different random ports,
     /// so a browser resolving localhost to ::1 could reach another test's server.
     /// </summary>
-    public KestrelAppFactory(PostgresFixture postgres) : base(postgres) =>
+    public KestrelAppFactory(PostgresFixture postgres, bool requireAdminMfa = false) : base(postgres)
+    {
+        this.requireAdminMfa = requireAdminMfa;
         UseKestrel(o => o.Listen(System.Net.IPAddress.Loopback, 0));
+    }
+
+    private readonly bool requireAdminMfa;
+    protected override IDictionary<string, string?> Settings =>
+        requireAdminMfa ? new Dictionary<string, string?> { ["REQUIRE_ADMIN_MFA"] = "true" } : base.Settings;
 
     public Uri BaseUrl { get; private set; } = null!;
 

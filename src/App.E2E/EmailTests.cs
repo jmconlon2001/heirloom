@@ -357,3 +357,40 @@ public sealed class OnThisDayPageTests(PostgresFixture postgres, BrowsersFixture
         await Expect(page.GetByRole(AriaRole.Heading, new() { NameRegex = new Regex("^On this day: ") })).ToBeVisibleAsync();
     }
 }
+
+/// <summary>An admin sets up the authenticator on an iPad (D-083): readable, accessible, and it lets them in.</summary>
+public sealed class AdminMfaPageTests(PostgresFixture postgres, BrowsersFixture browsers) : IAsyncLifetime
+{
+    private readonly KestrelAppFactory app = new(postgres, requireAdminMfa: true);
+    public ValueTask InitializeAsync() => app.InitializeAsync();
+    public ValueTask DisposeAsync() => app.DisposeAsync();
+
+    [Fact]
+    public async Task IPad_admin_scans_the_code_types_six_digits_and_saves_recovery_codes()
+    {
+        await using var context = await browsers.NewIPadAsync(app.BaseUrl);
+        var page = await context.NewPageAsync();
+        await page.GotoAsync("/account/login");
+        await page.GetByLabel("Your email address").FillAsync(AppFactory.AdminEmail);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Email me a sign-in link" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Check your email" })).ToBeVisibleAsync();
+        await page.GotoAsync(CapturingEmailSender.ExtractMagicLink(app.Email.To(AppFactory.AdminEmail).Last()).PathAndQuery);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign me in" }).ClickAsync();
+
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Set up your authenticator app" })).ToBeVisibleAsync();
+        await Expect(page.GetByAltText("QR code for your authenticator app")).ToBeVisibleAsync();
+        await Accessibility.AssertAccessibleAsync(page, "authenticator setup");
+        await Accessibility.AssertTapTargetsAsync(page);
+        await Accessibility.AssertNoHorizontalScrollAsync(page);
+
+        await page.GetByText("Can't scan it?").ClickAsync();
+        var key = await page.Locator(".mfa-key").TextContentAsync();
+        await page.GetByLabel("The 6-digit code").FillAsync(FamilyMemories.Tests.Totp.Code(key!, app.Clock.GetUtcNow()));
+        await page.GetByRole(AriaRole.Button, new() { Name = "Finish setting up" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Save your recovery codes" })).ToBeVisibleAsync();
+        await Expect(page.Locator(".recovery-codes li")).ToHaveCountAsync(8);
+        await Accessibility.AssertAccessibleAsync(page, "recovery codes");
+        await page.GetByRole(AriaRole.Link, new() { Name = "I've saved them, continue" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { NameRegex = new Regex("^Hello") })).ToBeVisibleAsync();
+    }
+}

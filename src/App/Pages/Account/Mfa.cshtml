@@ -1,0 +1,44 @@
+@page "/account/mfa"
+@model FamilyMemories.Pages.Account.MfaModel
+@{
+    ViewData["Title"] = Model.RecoveryCodes is not null ? "Save your recovery codes" : Model.SetUp ? "Enter your authenticator code" : "Set up your authenticator app";
+}
+<h1>@ViewData["Title"]</h1>
+@if (Model.RecoveryCodes is { } codes)
+{
+    <p class="lead">Your authenticator app is set up.</p>
+    <p>If you ever lose your phone, each of these codes gets you in once instead of the app. Print them or keep them in a password manager. <strong>They won't be shown again.</strong></p>
+    <ul class="recovery-codes">@foreach (var c in codes) { <li><code>@c</code></li> }</ul>
+    <a class="button button-primary button-large" href="@Model.SafeReturn()">I've saved them, continue</a>
+}
+else
+{
+    @if (!Model.SetUp)
+    {
+        <p class="lead">Because family admins can see every story and change everything, they sign in with two things: the email link and a code from an authenticator app on their phone. You only set this up once.</p>
+        <ol class="mfa-steps">
+            <li>Open an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator, 1Password or Authy, and add an account.</li>
+            <li>Scan this square with it:
+                <img class="mfa-qr" src="@Model.QrDataUri" alt="QR code for your authenticator app" width="240" height="240">
+                <details class="follow-up"><summary>Can't scan it?</summary><p>Type this key into the app instead: <code class="mfa-key">@Model.Key</code></p></details>
+            </li>
+            <li>Type the 6-digit code the app now shows.</li>
+        </ol>
+    }
+    else
+    {
+        <p class="lead">Open your authenticator app and type the 6-digit code it shows for @AppOptions.AppName. You'll only need to do this once on this device.</p>
+    }
+    @if (Model.Error is not null) { <p class="field-error" id="code-error" role="alert">@Model.Error</p> }
+    <form method="post" class="stack">
+        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl">
+        <div class="field">
+            <label for="code">@(Model.SetUp ? "Code (or a recovery code)" : "The 6-digit code")</label>
+            <input id="code" name="code" inputmode="@(Model.SetUp ? "text" : "numeric")" autocomplete="one-time-code" autocapitalize="off" spellcheck="false"
+                   maxlength="12" required autofocus aria-describedby="@(Model.Error is null ? null : "code-error")" class="mfa-code">
+        </div>
+        <button type="submit" class="button button-primary button-large">@(Model.SetUp ? "Continue" : "Finish setting up")</button>
+    </form>
+    <form method="post" action="/account/logout" asp-antiforgery="true"><button type="submit" class="button button-quiet">Sign out</button></form>
+    <p class="muted">Lost your phone and your recovery codes? Ask another family admin to reset your authenticator from your page under People.</p>
+}

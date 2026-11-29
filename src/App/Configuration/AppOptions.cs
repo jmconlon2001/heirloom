@@ -135,6 +135,8 @@ public sealed class AppOptions
     public string ImapFolder { get; init; } = "INBOX";
     /// <summary>DEMO_MODE: sample family plus one-tap sign-in as any role. For beta testing only, never with real stories.</summary>
     public bool DemoMode { get; init; }
+    /// <summary>REQUIRE_ADMIN_MFA (default on): admins must use an authenticator app (D-083). Switch off only to get back in after losing every admin's phone and recovery codes.</summary>
+    public bool RequireAdminMfa { get; init; } = true;
 
     /// <summary>STATUS_TOKEN: lets a monitor (Uptime Kuma, Healthchecks…) read the detailed /api/status with "Authorization: Bearer …".</summary>
     public string? StatusToken { get; init; }
@@ -227,6 +229,7 @@ public sealed class AppOptions
             ImapFolder = NonEmpty(c["IMAP_FOLDER"]) ?? "INBOX",
             PaperPacketsSwitchedOn = FlagDefaultOn(c["FEATURE_PAPER_PACKETS"]),
             DemoMode = Flag(c["DEMO_MODE"]),
+            RequireAdminMfa = FlagDefaultOn(c["REQUIRE_ADMIN_MFA"]),
             StatusToken = NonEmpty(c["STATUS_TOKEN"]),
             ProjectUrl = c["PROJECT_URL"] is { } projectUrl ? NonEmpty(projectUrl) : DefaultProjectUrl,
             NtfyUrl = NonEmpty(c["NTFY_URL"]),
